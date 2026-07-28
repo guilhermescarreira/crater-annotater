@@ -738,11 +738,17 @@ class CraterAnnotatorApp(QMainWindow):
     
     def load_annotations(self):
         """Load existing annotations."""
-        default_csv = str(Path(self.current_image_path).with_suffix(".csv"))
+
+        defaultDir = self.get_last_dialog_directory(
+            "load_annotations",
+            str(Path(self.current_image_path).parent) if self.current_image_path else ""
+        )
+        defaultName = Path(self.current_image_path).with_suffix('.csv').name if self.current_image_path else ""
+            
         file_path, _ = QFileDialog.getOpenFileName(
             self,
             "Open Annotations",
-            os.path.join(self.get_last_dialog_directory("load_annotations"), default_csv),
+            str(Path(defaultDir) / defaultName) if defaultDir else defaultName,
             "Annotation Files (*.csv);;All Files (*)"
         )
 
