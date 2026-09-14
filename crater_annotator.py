@@ -363,7 +363,7 @@ class ImageCanvas(QLabel):
             self.selected_ellipse = None
             self.ellipse_selected.emit(None)
             self.update_display()
-        
+
         elif event.key() == Qt.Key_C and event.modifiers() & Qt.ControlModifier:
             # Ctrl+C: Copy selected ellipse with offset
             if self.selected_ellipse:
@@ -380,38 +380,41 @@ class ImageCanvas(QLabel):
                 self.ellipse_added.emit(new_ellipse)
                 self.select_ellipse(new_ellipse)
                 self.update_display()
-        
-        elif event.key() == Qt.Key_Up and self.selected_ellipse:
-            # Arrow Up: Move selected ellipse up 0.5 pixel
-            self.selected_ellipse.center_y -= 0.5
-            self.update_display()
-            self.ellipse_modified.emit(self.selected_ellipse)
-        
-        elif event.key() == Qt.Key_Down and self.selected_ellipse:
-            # Arrow Down: Move selected ellipse down 0.5 pixel
-            self.selected_ellipse.center_y += 0.5
-            self.update_display()
-            self.ellipse_modified.emit(self.selected_ellipse)
-        
-        elif event.key() == Qt.Key_Left and self.selected_ellipse:
-            # Arrow Left: Move selected ellipse left 0.5 pixel
-            self.selected_ellipse.center_x -= 0.5
-            self.update_display()
-            self.ellipse_modified.emit(self.selected_ellipse)
-        
-        elif event.key() == Qt.Key_Right and self.selected_ellipse:
-            # Arrow Right: Move selected ellipse right 0.5 pixel
-            self.selected_ellipse.center_x += 0.5
-            self.update_display()
-            self.ellipse_modified.emit(self.selected_ellipse)
-        
-        elif event.key() == Qt.Key_Escape:
-            # Cancel drawing
-            if self.drawing_mode:
-                self.drawing_mode = False
-                self.drawing_start = None
-                self.drawing_current = None
+
+        else:
+            step = 5.0 if event.modifiers() & Qt.ShiftModifier else 0.5
+
+            if event.key() == Qt.Key_Up and self.selected_ellipse:
+                # Arrow Up: Move selected ellipse by step size
+                self.selected_ellipse.center_y -= step
                 self.update_display()
+                self.ellipse_modified.emit(self.selected_ellipse)
+
+            elif event.key() == Qt.Key_Down and self.selected_ellipse:
+                # Arrow Down: Move selected ellipse by step size
+                self.selected_ellipse.center_y += step
+                self.update_display()
+                self.ellipse_modified.emit(self.selected_ellipse)
+
+            elif event.key() == Qt.Key_Left and self.selected_ellipse:
+                # Arrow Left: Move selected ellipse by step size
+                self.selected_ellipse.center_x -= step
+                self.update_display()
+                self.ellipse_modified.emit(self.selected_ellipse)
+
+            elif event.key() == Qt.Key_Right and self.selected_ellipse:
+                # Arrow Right: Move selected ellipse by step size
+                self.selected_ellipse.center_x += step
+                self.update_display()
+                self.ellipse_modified.emit(self.selected_ellipse)
+
+            elif event.key() == Qt.Key_Escape:
+                # Cancel drawing
+                if self.drawing_mode:
+                    self.drawing_mode = False
+                    self.drawing_start = None
+                    self.drawing_current = None
+                    self.update_display()
 
     def wheelEvent(self, event):
         if event.modifiers() & Qt.ControlModifier:
@@ -1112,3 +1115,4 @@ if __name__ == "__main__":
         sys.exit(0)
     else:
         main()
+
