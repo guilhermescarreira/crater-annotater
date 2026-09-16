@@ -16,7 +16,7 @@ from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QFileDialog, QListWidget, QListWidgetItem, QMessageBox,
     QInputDialog, QSlider, QSpinBox, QDoubleSpinBox, QGroupBox,
-    QFormLayout, QCheckBox, QSplitter, QScrollArea
+    QFormLayout, QCheckBox, QSplitter, QScrollArea, QShortcut
 )
 from PyQt5.QtCore import Qt, QPoint, QRect, QRectF, pyqtSignal, QSize,QSettings
 from PyQt5.QtGui import (
@@ -125,6 +125,7 @@ class ImageCanvas(QLabel):
     ellipse_added = pyqtSignal(Ellipse)
     ellipse_modified = pyqtSignal(Ellipse)
     ellipse_selected = pyqtSignal(object)  # None or Ellipse
+    history_changed = pyqtSignal()
     
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -157,6 +158,11 @@ class ImageCanvas(QLabel):
         self.selected_color = QColor(255, 255, 0, 200)
         self.drawing_color = QColor(255, 0, 0, 150)
         self.scaleFactor = 1.0
+
+        # Undo/redo history (max 10 states, low memory)
+        self._undo_stack: List[List[dict]] = []
+        self._redo_stack: List[List[dict]] = []
+        self._MAX_HISTORY = 10
     
     def load_image(self, image_path: str) -> bool:
         """Load an image file."""
@@ -250,6 +256,7 @@ class ImageCanvas(QLabel):
                         clicked_ellipse = ellipse
                         break
                 if clicked_ellipse:
+                    self._save_state()
                     self.select_ellipse(clicked_ellipse)
                     self.resizing_ellipse = clicked_ellipse
                     dx = abs(mappedPos.x() - clicked_ellipse.center_x) / max(clicked_ellipse.radius_x, 1)
@@ -268,6 +275,7 @@ class ImageCanvas(QLabel):
                 self.deselect_all()
             elif clicked_ellipse:
                 # Click on ellipse: Select and prepare to drag
+                self._save_state()
                 self.select_ellipse(clicked_ellipse)
                 self.dragging_ellipse = clicked_ellipse
                 self.drag_offset = QPoint(
@@ -285,6 +293,7 @@ class ImageCanvas(QLabel):
             # Right click: Delete ellipse
             clicked_ellipse = self.get_ellipse_at(mappedPos.x(), mappedPos.y())
             if clicked_ellipse:
+                self._save_state()
                 self.ellipses.remove(clicked_ellipse)
                 if self.selected_ellipse == clicked_ellipse:
                     self.selected_ellipse = None
@@ -336,6 +345,7 @@ class ImageCanvas(QLabel):
                 ry = abs(y2 - y1) / 2
                 
                 if rx >= 1.0 and ry >= 1.0:  # Minimum size threshold
+                    self._save_state()
                     cx = (x1 + x2) / 2
                     cy = (y1 + y2) / 2
                     
@@ -359,6 +369,7 @@ class ImageCanvas(QLabel):
         """Handle keyboard events."""
         if event.key() == Qt.Key_Delete and self.selected_ellipse:
             # Delete selected ellipse
+            self._save_state()
             self.ellipses.remove(self.selected_ellipse)
             self.selected_ellipse = None
             self.ellipse_selected.emit(None)
@@ -367,6 +378,7 @@ class ImageCanvas(QLabel):
         elif event.key() == Qt.Key_C and event.modifiers() & Qt.ControlModifier:
             # Ctrl+C: Copy selected ellipse with offset
             if self.selected_ellipse:
+                self._save_state()
                 offset = self.selected_ellipse.radius_x * 2 + 2  # Offset by ~2 the radius to the right + 2 pixels
                 new_ellipse = Ellipse(
                     center_x=self.selected_ellipse.center_x + offset,
@@ -386,24 +398,28 @@ class ImageCanvas(QLabel):
 
             if event.key() == Qt.Key_Up and self.selected_ellipse:
                 # Arrow Up: Move selected ellipse by step size
+                self._save_state()
                 self.selected_ellipse.center_y -= step
                 self.update_display()
                 self.ellipse_modified.emit(self.selected_ellipse)
 
             elif event.key() == Qt.Key_Down and self.selected_ellipse:
                 # Arrow Down: Move selected ellipse by step size
+                self._save_state()
                 self.selected_ellipse.center_y += step
                 self.update_display()
                 self.ellipse_modified.emit(self.selected_ellipse)
 
             elif event.key() == Qt.Key_Left and self.selected_ellipse:
                 # Arrow Left: Move selected ellipse by step size
+                self._save_state()
                 self.selected_ellipse.center_x -= step
                 self.update_display()
                 self.ellipse_modified.emit(self.selected_ellipse)
 
             elif event.key() == Qt.Key_Right and self.selected_ellipse:
                 # Arrow Right: Move selected ellipse by step size
+                self._save_state()
                 self.selected_ellipse.center_x += step
                 self.update_display()
                 self.ellipse_modified.emit(self.selected_ellipse)
@@ -433,7 +449,45 @@ class ImageCanvas(QLabel):
             if ellipse.is_inside(x, y):
                 return ellipse
         return None
-    
+
+    def _save_state(self):
+        """Push current ellipses snapshot onto the undo stack (max 5)."""
+        state = [e.to_dict() for e in self.ellipses]
+        self._undo_stack.append(state)
+        if len(self._undo_stack) > self._MAX_HISTORY:
+            self._undo_stack.pop(0)
+        self._redo_stack.clear()
+
+    def undo(self):
+        """Restore the previous ellipse state."""
+        if not self._undo_stack:
+            return
+        current = [e.to_dict() for e in self.ellipses]
+        self._redo_stack.append(current)
+        if len(self._redo_stack) > self._MAX_HISTORY:
+            self._redo_stack.pop(0)
+        state = self._undo_stack.pop()
+        self.ellipses = [Ellipse.from_dict(d) for d in state]
+        self.selected_ellipse = None
+        self.ellipse_selected.emit(None)
+        self.update_display()
+        self.history_changed.emit()
+
+    def redo(self):
+        """Reapply a previously undone ellipse state."""
+        if not self._redo_stack:
+            return
+        current = [e.to_dict() for e in self.ellipses]
+        self._undo_stack.append(current)
+        if len(self._undo_stack) > self._MAX_HISTORY:
+            self._undo_stack.pop(0)
+        state = self._redo_stack.pop()
+        self.ellipses = [Ellipse.from_dict(d) for d in state]
+        self.selected_ellipse = None
+        self.ellipse_selected.emit(None)
+        self.update_display()
+        self.history_changed.emit()
+
     def select_ellipse(self, ellipse: Optional[Ellipse]):
         """Select an ellipse."""
         self.deselect_all()
@@ -452,6 +506,7 @@ class ImageCanvas(QLabel):
     
     def clear_ellipses(self):
         """Remove all ellipses."""
+        self._save_state()
         self.ellipses.clear()
         self.selected_ellipse = None
         self.ellipse_selected.emit(None)
@@ -529,6 +584,10 @@ class CraterAnnotatorApp(QMainWindow):
         
         # Initialize UI
         self.init_ui()
+
+        # Undo/Redo keyboard shortcuts (window-level, work regardless of focus)
+        QShortcut(QKeySequence("Ctrl+Z"), self, activated=self.canvas.undo)
+        QShortcut(QKeySequence("Ctrl+Y"), self, activated=self.canvas.redo)
         
         # Current state
         self.current_image_path: Optional[str] = None
@@ -561,6 +620,7 @@ class CraterAnnotatorApp(QMainWindow):
         self.canvas.ellipse_added.connect(self.on_ellipse_added)
         self.canvas.ellipse_modified.connect(self.on_ellipse_modified)
         self.canvas.ellipse_selected.connect(self.on_ellipse_selected)
+        self.canvas.history_changed.connect(self.update_statistics)
         
         self.scrollArea = QScrollArea()
         self.scrollArea.setWidget(self.canvas)
@@ -623,13 +683,14 @@ class CraterAnnotatorApp(QMainWindow):
             "• Ctrl+Click & Drag: Force new ellipse<br>"
             "• Click on ellipse: Select<br>"
             "• Drag ellipse: Move<br>"
-            "• Arrow Keys: Move selected ellipse <br>"
+            "• Arrow Keys: Move selected ellipse (Shift+Arrow Keys: move faster)<br>"
             "• Shift+Click edge: Resize ellipse<br>"
             "• Right-click: Delete ellipse<br>"
             "• Delete key: Remove selected<br>"
             "• Ctrl+C: Copy selected ellipse to the side<br>"
             "• Esc: Cancel drawing<br>"
-            "• Ctrl+Mouse Wheel: Zoom in/out"
+            "• Ctrl+Mouse Wheel: Zoom in/out<br>"
+            "• Undo/Redo: Ctrl+Z / Ctrl+Y"
         )
         instructions.setWordWrap(True)
         instructions.setAlignment(Qt.AlignLeft)
@@ -688,6 +749,14 @@ class CraterAnnotatorApp(QMainWindow):
         action_group = QGroupBox("Actions")
         action_layout = QVBoxLayout()
         
+        btn_undo = QPushButton("Undo (Ctrl+Z)")
+        btn_undo.clicked.connect(self.canvas.undo)
+        action_layout.addWidget(btn_undo)
+
+        btn_redo = QPushButton("Redo (Ctrl+Y)")
+        btn_redo.clicked.connect(self.canvas.redo)
+        action_layout.addWidget(btn_redo)
+
         btn_clear = QPushButton("Clear All Ellipses")
         btn_clear.clicked.connect(self.clear_all)
         action_layout.addWidget(btn_clear)
