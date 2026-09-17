@@ -2,11 +2,18 @@
 
 A desktop application for annotating craters on Mars images using ellipses. This tool allows you to create, edit, and export crater annotations that are compatible with PyTorch-based training pipelines.
 
+![Description of image](crater_tool.png)
+
+
+## Tested Operating systems
+- Ubuntu 22.04 
+- Windows 10 Home
+
 ## Features
 
 - **Interactive Ellipse Drawing**: Click and drag to draw ellipses around craters
 - **Edit Annotations**: Move, resize, and delete ellipses with intuitive controls
-- **Precise Adjustments**: Fine-tune ellipse parameters using numerical input boxes
+- **Precise Adjustments**: Fine-tune ellipse parameters using numerical input boxes and keyboard shortcuts.
 - **Multiple Export Formats**:
   - CSV files with ellipse parameters (xc, yc, rx, ry)
   - PyTorch tensor masks (.png) compatible with training pipelines
@@ -24,8 +31,12 @@ cd /home/isradmin/Documents/mars/crater-annotater
 ### 2. Create and activate virtual environment (if not already done)
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+python -m venv .venv #after alias python=python3 on linux 
+
+source .venv/bin/activate (linux)
+or
+.venv\Scripts\activate (windows)
+
 ```
 
 ### 3. Install dependencies
@@ -60,24 +71,6 @@ python crater_annotator.py
    - **Save Annotations (CSV)**: Export ellipse parameters to CSV format
    - **Export as Mask (.png)**: Create PNG masks for training
 
-### Keyboard Shortcuts
-
-- `Ctrl + Click & Drag`: Force draw new ellipse
-- `Delete`: Remove selected ellipse
-- `Esc`: Cancel current drawing operation
-- `Right-Click`: Delete ellipse at cursor
-
-### Controls Summary
-
-| Action | Method |
-|--------|--------|
-| Draw ellipse | Click & drag on empty space |
-| Select ellipse | Click on ellipse |
-| Move ellipse | Click & drag selected ellipse |
-| Delete ellipse | Right-click or select + Delete key |
-| Adjust size/position | Use property spinboxes (right panel) |
-| Clear all | Click "Clear All Ellipses" button |
-
 ## Export Formats
 
 ### 1. CSV Format
@@ -95,48 +88,33 @@ Saves ellipse parameters in a CSV file with columns:
 - 0 represents the background
 - 1 represents pixels from crater 1, 2 from crater 2, etc... N represents pixels from crater N.
 
-Number of craters: Calculate the max of the image array
-
-## File Structure
-
-```
-crater-annotater/
-├── crater_annotator.py    # Main application
-├── requirements.txt        # Python dependencies
-├── README.md              # This file
-└── .venv/                 # Virtual environment
-```
 
 ## Tips
 
 - **Drawing Precision**: For small craters, zoom in on your display or use the property spinboxes for fine adjustments
 - **Overlapping Ellipses**: The tool supports overlapping annotations - each crater is stored separately
 - **Save Frequently**: Save your work regularly using "Save Annotations (CSV)" to avoid losing progress
-- **Undo**: Currently, there's no undo feature - delete and redraw if you make mistakes, or use the property spinboxes to adjust
+- **Undo**: Press ctrl-z to go back in case of annotation mistakes.
 
 ## Troubleshooting
 
 ### Application won't start
 - Ensure all dependencies are installed: `pip install -r requirements.txt`
 - Check that your virtual environment is activated
+- Your operative system may need some additional work that was not included in the script.
 
 ### Image won't load
 - Supported formats: PNG, JPG, JPEG, TIF, TIFF
 - Try converting your image to PNG if it's in an unusual format
 
-### Mask export fails
-- Ensure you've drawn at least one ellipse
-- Check that you have write permissions in the target directory
 
 ## Future Enhancements
 
 Potential features for future versions:
 - Rotation support for ellipses
-- Undo/redo functionality
-- Zoom and pan controls
 - Batch processing multiple images
-- Auto-detection suggestions
 - Classification labels (small/medium/large craters)
+- Include segmentation models
 
 ## License
 
