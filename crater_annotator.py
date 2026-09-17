@@ -29,11 +29,10 @@ from skimage.io import imread
 from skimage.measure import find_contours, EllipseModel
 from skimage.measure import label, regionprops
 
-wslDistro = os.environ.get("WSL_DISTRO_NAME")
-if wslDistro is not None:
-    if os.environ.get("QT_QPA_PLATFORM") != "wayland":
-        os.environ["QT_QPA_PLATFORM"] = "xcb"
+if os.environ.get("WSL_DISTRO_NAME") and os.name != "nt":
+    os.environ["QT_QPA_PLATFORM"] = "xcb"
     os.environ["LIBGL_ALWAYS_INDIRECT"] = "1"
+
 
 class AnnotationListItem(QWidget):
     """Custom widget for displaying annotation in list with Delete button."""
@@ -1172,16 +1171,33 @@ def main():
 
 if __name__ == "__main__":
     retryFlag = os.environ.get("APP_RETRY_STATE")
+
     if retryFlag != "1":
         import subprocess
+
         currentEnv = os.environ.copy()
         currentEnv["APP_RETRY_STATE"] = "1"
-        currentEnv["QT_QPA_PLATFORM"] = "xcb"
-        exitCode = subprocess.run([sys.executable] + sys.argv, env=currentEnv).returncode
-        if exitCode != 0:
+
+        # Use the appropriate Qt platform for the operating system
+        if os.name == "nt":
+            currentEnv["QT_QPA_PLATFORM"] = "windows"
+        else:
+            currentEnv["QT_QPA_PLATFORM"] = "xcb"
+
+        exitCode = subprocess.run(
+            [sys.executable] + sys.argv,
+            env=currentEnv
+        ).returncode
+
+        # Only try Wayland on Linux/WSL
+        if exitCode != 0 and os.name != "nt":
             currentEnv["QT_QPA_PLATFORM"] = "wayland"
-            subprocess.run([sys.executable] + sys.argv, env=currentEnv)
+            subprocess.run(
+                [sys.executable] + sys.argv,
+                env=currentEnv
+            )
+
         sys.exit(0)
+
     else:
         main()
-
